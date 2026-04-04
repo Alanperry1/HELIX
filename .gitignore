@@ -38,4 +38,20 @@ build/
 
 # Keep figures/ tracked (override *.png exclusion)
 !figures/
-*.hdf5
+
+# LaTeX build artifacts (keep source .tex tracked)
+*.aux
+*.log
+*.out
+*.toc
+*.bbl
+*.blg
+*.synctex.gz
+*.fls
+*.fdb_latexmk
+*.nav
+*.snm
+*.vrb
+*.tex
+# Compiled PDF (uncomment the line below to also ignore the output PDF)
+# *.pdf
