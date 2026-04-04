@@ -53,5 +53,5 @@ build/
 *.snm
 *.vrb
 *.tex
-# Compiled PDF (uncomment the line below to also ignore the output PDF)
-# *.pdf
+*.pdf
+*.zip
