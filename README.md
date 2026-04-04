@@ -1,18 +1,18 @@
-# Heteroskedasticity Test Suite
+# HELIX: Heteroskedasticity Evaluation via Localized Inference and eXtended models
 
-A from-scratch implementation of four heteroskedasticity tests that go beyond the standard Breusch-Pagan test, including a neural network-based detector, White's general test, and a novel local (sliding-window) variant that pinpoints *where* in the feature space variance changes.
+HELIX is a from-scratch implementation of four heteroskedasticity tests that go beyond the standard Breusch-Pagan (BP) test, combining a neural network-based detector, White's general test, and a novel sliding-window Local BP variant that pinpoints *where* in the feature space variance changes -- something no classical test can do.
 
 ## Overview
 
-Classical heteroskedasticity tests (Breusch-Pagan, White) are global and rely on asymptotic chi-squared distributions. This project extends them along three axes:
+Classical heteroskedasticity tests (Breusch-Pagan, White) are global and rely on asymptotic chi-squared distributions. HELIX extends them along three axes:
 
 | Limitation of classical tests | How this project addresses it |
 |-------------------------------|-------------------------------|
-| Linear auxiliary regression only | Neural BP uses an MLP to detect arbitrary nonlinear variance patterns |
-| Asymptotic p-values (breaks on small n) | Bootstrap permutation test gives exact finite-sample p-values |
-| Global scope (one number for the whole dataset) | Local BP runs sliding-window tests, revealing *where* heteroskedasticity lives |
+| Linear auxiliary regression only | HELIX Neural BP uses an MLP to detect arbitrary nonlinear variance patterns |
+| Asymptotic p-values (breaks on small n) | HELIX bootstrap permutation test gives exact finite-sample p-values |
+| Global scope (one number for the whole dataset) | HELIX Local BP runs sliding-window tests, revealing *where* heteroskedasticity lives |
 
-## Tests Included
+## The Four Tests in HELIX
 
 ### 1. Classic Breusch-Pagan
 
@@ -120,9 +120,10 @@ tester.plot_diagnostics()
 
 ```
 BP test/
-    bp_tester.py      Core module -- HeteroskedasticityTester class
-    demo.ipynb         Demo notebook with synthetic data and full walkthrough
-    research_paper.md  Research paper on findings and methodology
+    bp_tester.py      Core module -- HeteroskedasticityTester class (the HELIX engine)
+    demo.ipynb         Demo notebook with synthetic data, full walkthrough, and comparison figures
+    research_paper.md  Research paper on HELIX findings and methodology
+    figures/           Auto-generated diagnostic figures from the notebook
     README.md          This file
     .gitignore
 ```

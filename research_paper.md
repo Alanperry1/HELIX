@@ -1,8 +1,10 @@
-# Beyond Breusch-Pagan: A Multi-Method Framework for Heteroskedasticity Detection
+# HELIX: A Multi-Method Framework for Heteroskedasticity Detection
+
+**HELIX** -- *Heteroskedasticity Evaluation via Localized Inference and eXtended models*
 
 ## Abstract
 
-The Breusch-Pagan (BP) test is the standard tool for detecting heteroskedasticity in linear regression residuals. However, it suffers from three fundamental limitations: it assumes a linear relationship between variance and predictors, relies on asymptotic chi-squared approximations that degrade on small samples, and produces a single global statistic that cannot localize where in the feature space the variance structure changes. This paper presents a from-scratch implementation and empirical evaluation of four heteroskedasticity tests -- Classic BP, White's general test, a neural network-based BP variant with bootstrap inference, and a novel sliding-window Local BP -- that systematically address each of these limitations. We validate the Classic BP implementation against the established `statsmodels` library (exact numerical match), demonstrate that White's test captures nonlinear variance dependencies missed by BP, show that the neural variant detects arbitrary variance structures with finite-sample exact p-values, and introduce Local BP as a diagnostic tool that reveals the spatial structure of heteroskedasticity. All four tests are unified in a single Python class with integrated visualization.
+The Breusch-Pagan (BP) test is the standard tool for detecting heteroskedasticity in linear regression residuals. However, it suffers from three fundamental limitations: it assumes a linear relationship between variance and predictors, relies on asymptotic chi-squared approximations that degrade on small samples, and produces a single global statistic that cannot localize where in the feature space the variance structure changes. This paper presents HELIX, a from-scratch implementation and empirical evaluation of four heteroskedasticity tests -- Classic BP, White's general test, a neural network-based BP variant with bootstrap inference, and a novel sliding-window Local BP -- that systematically address each of these limitations. We validate the Classic BP implementation against the established `statsmodels` library (exact numerical match), demonstrate that White's test captures nonlinear variance dependencies missed by BP, show that the neural variant detects arbitrary variance structures with finite-sample exact p-values, and introduce Local BP as a diagnostic tool that reveals the spatial structure of heteroskedasticity. All four tests are unified in a single Python class (`HeteroskedasticityTester`) packaged as the HELIX framework, with integrated visualization.
 
 ---
 
@@ -44,11 +46,12 @@ This paper addresses all three limitations through a unified framework.
 
 ### 1.3 Contributions
 
-1. **From-scratch implementation** of the classical BP test, validated against `statsmodels` to machine precision
-2. **White's general test** extending the auxiliary regression with polynomial and interaction terms
-3. **Neural BP** replacing the linear auxiliary model with a multilayer perceptron and using permutation bootstrap for exact p-values
-4. **Local BP** introducing a sliding-window approach that maps heteroskedasticity across the feature space
-5. **Integrated diagnostic visualization** combining residual plots, scale-location analysis, local p-value curves, and variance heatmaps
+1. **HELIX framework** -- a unified four-test heteroskedasticity suite implemented from scratch in Python
+2. **From-scratch implementation** of the classical BP test, validated against `statsmodels` to machine precision
+3. **White's general test** extending the auxiliary regression with polynomial and interaction terms
+4. **Neural BP** replacing the linear auxiliary model with a multilayer perceptron and using permutation bootstrap for exact p-values
+5. **Local BP** introducing a sliding-window approach that maps heteroskedasticity across the feature space
+6. **Integrated diagnostic visualization** combining residual plots, scale-location analysis, local p-value curves, and variance heatmaps
 
 ---
 
@@ -131,7 +134,7 @@ The Local BP approach introduced here addresses this by running the BP test in o
 
 ### 3.1 Implementation Architecture
 
-All four tests are unified in a single `HeteroskedasticityTester` class that:
+All four tests are unified in a single `HeteroskedasticityTester` class -- the HELIX engine -- that:
 
 1. Accepts a raw feature matrix X (without constant) and response y
 2. Fits OLS internally using `numpy.linalg.lstsq`
@@ -352,6 +355,12 @@ The neural auxiliary model explains **37% of the variance in squared residuals**
 
 The improvement is not just theoretical. The jump from R2=0.19 to R2=0.37 is a concrete measurement of how much variance structure the linear model was leaving on the table.
 
+**Empirical proof -- the U-shaped variance experiment:**
+
+Figure 3 shows HELIX applied to a synthetic dataset where variance is U-shaped in x1 (high at extremes, low in the centre). This is the design where BP is theoretically blind: the linear projection of a symmetric U-shape onto x1 has zero expected slope. HELIX Neural BP achieves R2=0.395 while Classic BP achieves only R2=0.049 -- an 8x improvement in signal capture -- with White's Test intermediary at R2=0.213.
+
+![Figure 3: HELIX advantage on U-shaped variance. Left: squared residuals show the U-shape with true variance curve overlaid. Right: auxiliary R-squared bars coloured by detection outcome -- Classic BP barely registers (R2=0.049), White's Test improves (R2=0.213), Neural BP captures the full signal (R2=0.395).](figures/fig3_bp_blind_case.png)
+
 ### 5.3 Improvement 2: Exact p-values via Bootstrap (Neural BP)
 
 **The gap:** BP's p-value comes from the chi-squared distribution, which is an asymptotic approximation valid as n approaches infinity. For finite samples, especially with many predictors relative to n, the chi-squared approximation can under- or over-estimate the true p-value. This means:
@@ -375,6 +384,12 @@ On our n=200 dataset, the chi-squared p-value and the bootstrap p-value agree (b
 The bootstrap also solves a problem specific to Neural BP: because the MLP has thousands of parameters (not k-1 like the linear model), there is no known chi-squared approximation for the neural test statistic at all. Without the bootstrap, Neural BP would have no valid p-value. The bootstrap is not just an improvement -- it is the only option for nonparametric auxiliary models.
 
 The computational cost is O(B * C_fit). For the neural model with B=300 and n=200, this takes about 70 seconds. This is the price of exactness.
+
+**Empirical proof -- the bootstrap null distribution:**
+
+Figure 5 (left panel) shows the permutation null distribution of the neural auxiliary R2 across 60 bootstrap iterations. The null R2 values cluster between -0.1 and 0.25. The observed R2 of 0.366 sits far to the right of every null draw -- a bootstrap p-value of 0.000. The right panel compares Classic BP and Neural BP R2 across two variance types, confirming that Neural BP achieves 8x more signal capture on nonlinear variance where BP is weakest.
+
+![Figure 5: HELIX bootstrap inference. Left: null distribution of permuted R2 (blue histogram) vs observed R2 (red line) -- no null draw approaches the observed value, confirming p=0.000. Right: Classic BP vs Neural BP auxiliary R2 on funnel (linear) and U-shaped (nonlinear) variance data -- Neural BP dominates in both cases.](figures/fig5_bootstrap_and_r2_comparison.png)
 
 ### 5.4 Improvement 3: Spatial Localization (Local BP)
 
@@ -410,6 +425,12 @@ Local BP gives: "the variance is changing fastest around x1 = 1.4, there's anoth
 This reveals a subtle but important insight: **Local BP detects the gradient of variance, not its absolute level.** A high-variance region that is *uniformly* high appears homoskedastic within a narrow window. The windows that flag heteroskedasticity are the ones where variance is *transitioning* -- exactly the information needed to identify breakpoints for regime-switching models or stratified weighting.
 
 No existing widely-used test provides this capability. Goldfeld-Quandt requires you to specify the split point in advance. The variance heatmap (Panel 4 in our diagnostics) shows the spatial pattern visually, but Local BP quantifies it with formal p-values per region.
+
+**Empirical proof -- spatial fingerprinting experiment:**
+
+Figure 4 shows HELIX Local BP run on the same dataset, sorted by two different predictors. Sorted by x1 (the true driver of variance), 3/5 windows reject -- the p-value curve reveals precisely which x1 regions are transitioning. Sorted by x2 (unrelated to variance), all windows also reject -- but with uniformly low p-values across the entire x2 range, confirming that the heteroskedasticity is not localized to any x2 region; it is present everywhere along x2 because x1 still varies within every x2 window. The contrast between the two plots tells you that x1 is the structural driver: variance has a spatial gradient along x1, not along x2.
+
+![Figure 4: HELIX spatial fingerprinting. Left: Local BP sorted by x1 shows 3/5 windows rejecting with a structured p-value curve -- variance is transitioning around x1=0.7, 1.4, and 3.0. Right: sorted by x2, every window rejects uniformly -- the heteroskedasticity is global in x2 space because x1 (the true driver) varies freely within each x2 slice. The contrast between these two plots is the spatial fingerprint.](figures/fig4_local_bp_x1_vs_x2.png)
 
 ### 5.5 Summary: Before and After
 
