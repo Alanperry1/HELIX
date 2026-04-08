@@ -59,7 +59,7 @@ Runs the classic BP test in sliding windows along a chosen predictor, with 50% o
 ## Installation
 
 ```bash
-pip install numpy scipy scikit-learn matplotlib
+pip install -r requirements.txt
 ```
 
 Optional (for cross-validation only):
@@ -71,7 +71,7 @@ pip install statsmodels
 
 ```python
 import numpy as np
-from bp_tester import HeteroskedasticityTester
+from helix import HELIX
 
 np.random.seed(42)
 n = 200
@@ -82,8 +82,14 @@ X = np.column_stack([x1, x2])
 eps = np.random.normal(0, 0.4 * x1)
 y = 2 + 1.5 * x1 - 0.8 * x2 + eps
 
-tester = HeteroskedasticityTester(X, y)
+tester = HELIX(X, y)
 results = tester.run_all(alpha=0.05)
+```
+
+Legacy imports remain available for compatibility:
+
+```python
+from bp_tester import HeteroskedasticityTester
 ```
 
 ### Run individual tests
@@ -98,7 +104,7 @@ tester.plot_diagnostics()
 
 ## API Reference
 
-### `HeteroskedasticityTester(X, y)`
+### `HELIX(X, y)`
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
@@ -113,14 +119,17 @@ tester.plot_diagnostics()
 | `white_test()` | `{test, LM, p_value}` | -- |
 | `neural_bp(n_bootstrap, random_state)` | `{test, R2, bootstrap_p, n_bootstrap}` | `n_bootstrap=500`, `random_state=42` |
 | `local_bp(window_size, sort_col)` | `{test, sort_col, windows}` | `window_size=0.3`, `sort_col=0` |
-| `plot_diagnostics(alpha, sort_col)` | matplotlib Figure | `alpha=0.05`, `sort_col=0` |
+| `plot_diagnostics(alpha, sort_col, local_result)` | matplotlib Figure | `alpha=0.05`, `sort_col=0`, `local_result=None` |
 | `run_all(alpha, neural_bootstrap, sort_col)` | dict of all results | Runs everything, prints summary, shows plots |
 
 ## Project Structure
 
 ```
-BP test/
-    bp_tester.py      Core module -- HeteroskedasticityTester class (the HELIX engine)
+helix/
+    helix.py           Canonical HELIX implementation
+    bp_tester.py       Backward-compatible alias for legacy imports
+    requirements.txt   Runtime dependencies plus pytest for smoke checks
+    tests/             Minimal regression and smoke coverage
     demo.ipynb         Demo notebook with synthetic data, full walkthrough, and comparison figures
     research_paper.md  Research paper on HELIX findings and methodology
     figures/           Auto-generated diagnostic figures from the notebook
