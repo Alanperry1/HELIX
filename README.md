@@ -20,7 +20,7 @@ Standard LM test. Regresses squared OLS residuals on the original predictors. Te
 
 - Statistic: LM = n * R-squared from auxiliary regression
 - Distribution: chi-squared(k-1)
-- Validated against `statsmodels.het_breuschpagan` (exact match)
+- Can be cross-checked against `statsmodels.het_breuschpagan`
 
 ### 2. White's Test
 
@@ -54,7 +54,8 @@ Runs the classic BP test in sliding windows along a chosen predictor, with 50% o
 | Top-left | Residuals vs Fitted | Classic residual plot with LOWESS trend |
 | Top-right | Scale-Location | sqrt(abs(residuals)) vs fitted -- rising trend = heteroskedasticity |
 | Bottom-left | Local p-value curve | Per-window BP p-values with alpha threshold and shaded rejection regions |
-| Bottom-right | Variance heatmap | Feature-space scatter colored by abs(residual) -- shows where variance concentrates |
+| Bottom-right (`p >= 2`) | Variance heatmap | Feature-space scatter colored by abs(residual) -- shows where variance concentrates |
+| Bottom-right (`p == 1`) | Squared residuals vs X1 | One-dimensional variance view with LOWESS trend |
 
 ## Installation
 
@@ -91,6 +92,18 @@ Legacy imports remain available for compatibility:
 ```python
 from bp_tester import HeteroskedasticityTester
 ```
+
+## Published Paper Compatibility
+
+The published paper and `demo.ipynb` use the paper-era import path:
+
+```python
+from bp_tester import HeteroskedasticityTester
+```
+
+That workflow is still supported in this repo for reproducibility. The newer `HELIX` import is the preferred API for ongoing development, while `HeteroskedasticityTester` remains as a compatibility alias for readers coming from the paper.
+
+For paper-oriented setup and reproduction notes, see `PAPER_COMPATIBILITY.md`.
 
 ### Run individual tests
 
@@ -129,6 +142,8 @@ helix/
     helix.py           Canonical HELIX implementation
     bp_tester.py       Backward-compatible alias for legacy imports
     requirements.txt   Runtime dependencies plus pytest for smoke checks
+    requirements-paper.txt  Pinned environment for paper reproduction
+    PAPER_COMPATIBILITY.md  Paper-era workflow and reproducibility notes
     tests/             Minimal regression and smoke coverage
     demo.ipynb         Demo notebook with synthetic data, full walkthrough, and comparison figures
     research_paper.md  Research paper on HELIX findings and methodology
