@@ -30,10 +30,22 @@ class HELIX:
         Response vector.
     """
 
+    _NEURAL_BP_MAX_ITER = 500
+
     def __init__(self, X, y):
         self.X_raw = np.asarray(X, dtype=float)
+
+        if self.X_raw.ndim != 2:
+            raise ValueError("X must be a 2D array with shape (n, p).")
+
+        if self.X_raw.shape[0] == 0 or self.X_raw.shape[1] == 0:
+            raise ValueError("X must contain at least one row and one feature column.")
+
         self.y = np.asarray(y, dtype=float).ravel()
         self.n, self.p = self.X_raw.shape
+
+        if self.y.shape[0] != self.n:
+            raise ValueError("X and y must have the same number of rows.")
 
         # Add constant (intercept) for OLS
         self.X = np.column_stack([np.ones(self.n), self.X_raw])
@@ -97,16 +109,20 @@ class HELIX:
         p_value = 1.0 - stats.chi2.cdf(lm_stat, df=X_aug.shape[1] - 1)
         return {"test": "White's Test", "LM": lm_stat, "p_value": p_value}
 
+    @classmethod
+    def _build_neural_regressor(cls, random_state):
+        return MLPRegressor(
+            hidden_layer_sizes=(64, 32),
+            max_iter=cls._NEURAL_BP_MAX_ITER,
+            random_state=random_state,
+        )
+
     def neural_bp(self, n_bootstrap=500, random_state=42):
         rng = np.random.RandomState(random_state)
 
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
-            mlp = MLPRegressor(
-                hidden_layer_sizes=(64, 32),
-                max_iter=1000,
-                random_state=random_state,
-            )
+            mlp = self._build_neural_regressor(random_state)
             mlp.fit(self.X_raw, self.resid_sq)
         fitted_sq = mlp.predict(self.X_raw)
         observed_r2 = self._r_squared(self.resid_sq, fitted_sq)
@@ -116,11 +132,7 @@ class HELIX:
             warnings.simplefilter("ignore")
             for i in range(n_bootstrap):
                 perm = rng.permutation(self.resid_sq)
-                mlp_null = MLPRegressor(
-                    hidden_layer_sizes=(64, 32),
-                    max_iter=500,
-                    random_state=random_state + i,
-                )
+                mlp_null = self._build_neural_regressor(random_state + i)
                 mlp_null.fit(self.X_raw, perm)
                 null_r2s[i] = self._r_squared(perm, mlp_null.predict(self.X_raw))
 
@@ -143,6 +155,12 @@ class HELIX:
         sort_col : int
             Column index in X_raw to sort on (default 0 = first predictor).
         """
+        if not 0 < window_size <= 1:
+            raise ValueError("window_size must be in the interval (0, 1].")
+
+        if not 0 <= sort_col < self.p:
+            raise ValueError("sort_col must reference a valid column in X.")
+
         col = self.X_raw[:, sort_col]
         order = np.argsort(col)
         X_sorted = self.X[order]
@@ -150,6 +168,11 @@ class HELIX:
         col_sorted = col[order]
 
         w = max(int(self.n * window_size), self.k + 2)
+        if w > self.n:
+            raise ValueError(
+                "Local BP window size is too large for this sample and would produce no windows."
+            )
+
         step = max(w // 2, 1)
 
         windows = []
@@ -173,8 +196,8 @@ class HELIX:
 
         return {"test": "Local BP", "sort_col": sort_col, "windows": windows}
 
-    def plot_diagnostics(self, alpha=0.05, sort_col=0):
-        local = self.local_bp(sort_col=sort_col)
+    def plot_diagnostics(self, alpha=0.05, sort_col=0, local_result=None):
+        local = local_result if local_result is not None else self.local_bp(sort_col=sort_col)
 
         fig, axes = plt.subplots(2, 2, figsize=(14, 10))
         fig.suptitle("Heteroskedasticity Diagnostics", fontsize=15, fontweight="bold")
@@ -323,7 +346,7 @@ class HELIX:
             )
         print("=" * 60)
 
-        fig = self.plot_diagnostics(alpha=alpha, sort_col=sort_col)
+        fig = self.plot_diagnostics(alpha=alpha, sort_col=sort_col, local_result=local)
         plt.show()
 
         return {"bp": bp, "white": wt, "neural": neural, "local": local, "fig": fig}
